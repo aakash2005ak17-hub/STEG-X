@@ -1,6 +1,12 @@
 
 "use strict";
+
+/* =========================================
+   STEG-X BACKEND CONNECTION
+========================================= */
+
 const API_BASE = "https://steg-x.onrender.com";
+
 /* =========================================
    STEG-X PREMIUM SOUND ENGINE
 ========================================= */
@@ -77,10 +83,6 @@ const SoundFX = (() => {
     return enabled;
   }
 
-  function isEnabled() {
-    return enabled;
-  }
-
   return {
     init,
     click,
@@ -89,12 +91,12 @@ const SoundFX = (() => {
     success,
     error,
     toggle,
-    isEnabled
+    isEnabled: () => enabled
   };
 })();
 
 /* =========================================
-   STEG-X APPLICATION
+   APPLICATION STATE
 ========================================= */
 
 const $ = (id) => document.getElementById(id);
@@ -160,11 +162,12 @@ const modules = {
 };
 
 /* =========================================
-   SOUND CONTROL BUTTON
+   SOUND CONTROL
 ========================================= */
 
 function createSoundControl() {
   const header = document.querySelector(".topbar");
+
   if (!header || $("sound-toggle")) return;
 
   const button = document.createElement("button");
@@ -204,6 +207,7 @@ function createSoundControl() {
 
 function showResult(title, description, isError = false) {
   const result = $("result");
+
   if (!result) return;
 
   result.classList.remove("hidden");
@@ -256,6 +260,7 @@ function setDownload(blob, filename) {
   state.downloadUrl = URL.createObjectURL(blob);
 
   const link = $("download-link");
+
   if (!link) return;
 
   link.href = state.downloadUrl;
@@ -407,6 +412,7 @@ function updateMode(mode) {
 
 function getMessage() {
   const input = $("text-input") || $("message-input");
+
   return input ? input.value.trim() : "";
 }
 
@@ -437,10 +443,25 @@ async function parseResponse(response) {
 
   if (!response.ok) {
     const message = await response.text();
-    throw new Error(message || "Server request failed.");
+    throw new Error(message || `Server error: ${response.status}`);
   }
 
   return await response.blob();
+}
+
+/* =========================================
+   FILE EXTENSIONS
+========================================= */
+
+function getOutputExtension() {
+  return {
+    image: "png",
+    audio: "wav",
+    video: "avi",
+    document: "pdf",
+    text: "txt",
+    network: "pcap"
+  }[state.module] || "bin";
 }
 
 /* =========================================
@@ -481,27 +502,21 @@ async function runEncode() {
     form.append("message", message);
   }
 
-  const response = await fetch("/api/hide", {
+  const response = await fetch(`${API_BASE}/api/hide`, {
     method: "POST",
     body: form
   });
 
-  const blob = await parseResponse(response);
+  const result = await parseResponse(response);
 
-  if (!(blob instanceof Blob)) {
+  if (!(result instanceof Blob)) {
     throw new Error("Unexpected server response.");
   }
 
-  const extension = {
-    image: "png",
-    audio: "wav",
-    video: "avi",
-    document: "pdf",
-    text: "txt",
-    network: "pcap"
-  }[state.module] || "bin";
-
-  setDownload(blob, `stegx_encoded.${extension}`);
+  setDownload(
+    result,
+    `stegx_encoded.${getOutputExtension()}`
+  );
 
   showResult(
     "Data hidden successfully",
@@ -523,7 +538,7 @@ async function runDecode() {
   form.append("file", state.file);
   form.append("kind", state.module);
 
-  const response = await fetch("/api/extract", {
+  const response = await fetch(`${API_BASE}/api/extract`, {
     method: "POST",
     body: form
   });
@@ -541,10 +556,10 @@ async function runDecode() {
     return;
   }
 
-  if (result.message !== undefined) {
+  if (result.extracted_message !== undefined) {
     showResult(
       "Extracted message",
-      String(result.message)
+      String(result.extracted_message)
     );
 
     return;
@@ -563,25 +578,28 @@ async function runAnalysis() {
   }
 
   const form = new FormData();
+
   form.append("file", state.file);
 
-  const response = await fetch("/api/analyze", {
+  const response = await fetch(`${API_BASE}/api/analyze`, {
     method: "POST",
     body: form
   });
 
   const data = await parseResponse(response);
 
-  const output = Object.entries(data)
+  const report = data.report || data;
+
+  const output = Object.entries(report)
     .map(([key, value]) => {
       const formatted =
-        typeof value === "object"
-          ? JSON.stringify(value)
+        typeof value === "object" && value !== null
+          ? JSON.stringify(value, null, 2)
           : String(value);
 
       return `${key}: ${formatted}`;
     })
-    .join("\n");
+    .join("\n\n");
 
   showResult(
     "Forensic analysis completed",
@@ -619,7 +637,19 @@ async function runOperation() {
       await runAnalysis();
     }
   } catch (error) {
-    showError(error.message);
+    console.error("STEG-X operation error:", error);
+
+    let message = error.message || "Something went wrong.";
+
+    if (
+      error instanceof TypeError ||
+      message.toLowerCase().includes("failed to fetch")
+    ) {
+      message =
+        "Cannot connect to STEG-X backend. Check Render deployment and CORS settings.";
+    }
+
+    showError(message);
   } finally {
     if (button) {
       button.disabled = false;
