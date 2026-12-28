@@ -1,659 +1,462 @@
+
 "use strict";
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  module: "image",
+  mode: "encode",
+  file: null,
+  payload: null,
+  downloadUrl: null
+};
 
 const modules = {
   image: {
-    title: "PNG Image Lab",
+    title: "Image Lab",
     kicker: "IMAGE STEGANOGRAPHY",
-    desc: "Hide and extract messages using RGB LSB encoding in PNG images.",
-    accept: "image/png"
+    desc: "Hide or recover files inside PNG and JPEG images.",
+    accept: "image/png,image/jpeg,.jpg,.jpeg,.png",
+    label: "Carrier image"
   },
   audio: {
-    title: "WAV Audio Lab",
+    title: "Audio Lab",
     kicker: "AUDIO STEGANOGRAPHY",
-    desc: "Hide and extract messages in uncompressed 16-bit PCM WAV audio.",
-    accept: ".wav,audio/wav"
+    desc: "Work with WAV audio carriers.",
+    accept: "audio/wav,.wav",
+    label: "Audio carrier"
   },
   video: {
-    title: "Video Payload Lab",
-    kicker: "VIDEO EXPERIMENTAL",
-    desc: "Experimental trailing-payload demonstration. This does not modify individual video frames.",
-    accept: "video/*,.mp4,.webm,.avi,.mov,.mkv"
+    title: "Video Lab",
+    kicker: "VIDEO STEGANOGRAPHY",
+    desc: "Experimental video payload operations.",
+    accept: "video/*,.avi,.mp4",
+    label: "Video carrier"
   },
   document: {
-    title: "PDF Document Lab",
-    kicker: "DOCUMENT PAYLOAD",
-    desc: "Add and extract an identifiable payload after PDF file bytes.",
-    accept: ".pdf,application/pdf"
+    title: "Document Lab",
+    kicker: "DOCUMENT STEGANOGRAPHY",
+    desc: "Work with PDF document carriers.",
+    accept: "application/pdf,.pdf",
+    label: "PDF carrier"
   },
   text: {
-    title: "Unicode Text Lab",
+    title: "Text Lab",
     kicker: "TEXT STEGANOGRAPHY",
-    desc: "Hide messages using invisible Unicode characters.",
-    accept: ""
+    desc: "Hide and extract text using invisible Unicode characters.",
+    accept: ".txt,text/plain",
+    label: "Text carrier"
   },
   network: {
-    title: "Network File Lab",
-    kicker: "PCAP EXPERIMENTAL",
-    desc: "Experimental payload addition to an existing PCAP file. No live packet capture.",
-    accept: ".pcap,.pcapng,application/octet-stream"
+    title: "Network Lab",
+    kicker: "NETWORK STEGANOGRAPHY",
+    desc: "Experimental PCAP payload operations.",
+    accept: ".pcap,.pcapng,application/vnd.tcpdump.pcap",
+    label: "PCAP carrier"
   },
   forensics: {
-    title: "Forensic Inspection",
-    kicker: "BASIC FORENSIC TRIAGE",
-    desc: "Inspect file metadata, SHA-256 hash, entropy and STEG-X markers.",
-    accept: "*/*"
+    title: "Forensic Lab",
+    kicker: "DIGITAL FORENSICS",
+    desc: "Analyze file hashes, entropy and file signatures.",
+    accept: "*/*",
+    label: "Evidence file"
   }
 };
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-const MAGIC = encoder.encode("STEGX1:");
-
-let current = "image";
-let mode = "encode";
-let selectedFile = null;
-let outputURL = null;
-
-function wrapPayload(payload) {
-  const result = new Uint8Array(MAGIC.length + 4 + payload.length);
-  result.set(MAGIC);
-  new DataView(result.buffer).setUint32(MAGIC.length, payload.length);
-  result.set(payload, MAGIC.length + 4);
-  return result;
+function showError(message) {
+  showResult("Operation failed", message || "Something went wrong.", true);
 }
 
-function findPayload(bytes) {
-  outer:
-  for (let i = 0; i <= bytes.length - MAGIC.length - 4; i++) {
-    for (let j = 0; j < MAGIC.length; j++) {
-      if (bytes[i + j] !== MAGIC[j]) continue outer;
-    }
+function showResult(title, description, isError = false) {
+  const result = $("result");
+  if (!result) return;
 
-    const length = new DataView(
-      bytes.buffer,
-      bytes.byteOffset + i + MAGIC.length,
-      4
-    ).getUint32(0);
+  result.classList.remove("hidden");
+  result.dataset.status = isError ? "error" : "success";
 
-    if (length <= bytes.length - i - MAGIC.length - 4) {
-      return bytes.slice(
-        i + MAGIC.length + 4,
-        i + MAGIC.length + 4 + length
-      );
-    }
+  if ($("result-title")) $("result-title").textContent = title;
+  if ($("result-desc")) $("result-desc").textContent = description;
+}
+
+function clearDownload() {
+  if (state.downloadUrl) {
+    URL.revokeObjectURL(state.downloadUrl);
+    state.downloadUrl = null;
   }
 
-  return null;
-}
-
-async function readFile(file) {
-  return new Uint8Array(await file.arrayBuffer());
-}
-
-function showResult(title, description, preview, blob, filename) {
-  $("result").classList.remove("hidden");
-  $("result-title").textContent = title;
-  $("result-desc").textContent = description;
-  $("preview-area").replaceChildren();
-  $("download-link").classList.add("hidden");
-
-  if (preview) $("preview-area").append(preview);
-
-  if (outputURL) {
-    URL.revokeObjectURL(outputURL);
-    outputURL = null;
-  }
-
-  if (blob) {
-    outputURL = URL.createObjectURL(blob);
-    const link = $("download-link");
-    link.href = outputURL;
-    link.download = filename;
-    link.classList.remove("hidden");
+  const link = $("download-link");
+  if (link) {
+    link.removeAttribute("href");
+    link.classList.add("hidden");
   }
 }
 
-function showError(error) {
-  showResult(
-    "Operation failed",
-    error.message || String(error),
-    null,
-    null,
-    ""
-  );
-}
+function setDownload(blob, filename) {
+  clearDownload();
 
-/* IMAGE STEGANOGRAPHY */
+  state.downloadUrl = URL.createObjectURL(blob);
 
-async function encodeImage(file, message) {
-  if (file.type !== "image/png") {
-    throw new Error("Please select a PNG image.");
-  }
+  const link = $("download-link");
+  if (!link) return;
 
-  const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement("canvas");
-
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-
-  const context = canvas.getContext("2d", {
-    willReadFrequently: true
-  });
-
-  context.drawImage(bitmap, 0, 0);
-
-  const imageData = context.getImageData(
-    0, 0, canvas.width, canvas.height
-  );
-
-  const pixels = imageData.data;
-  const payload = wrapPayload(encoder.encode(message));
-  const requiredBits = payload.length * 8;
-  const capacity = Math.floor((pixels.length / 4) * 3);
-
-  if (requiredBits > capacity) {
-    throw new Error("Message is too large for this image.");
-  }
-
-  let bit = 0;
-
-  for (let i = 0; i < pixels.length && bit < requiredBits; i++) {
-    if (i % 4 === 3) continue;
-
-    pixels[i] =
-      (pixels[i] & 254) |
-      ((payload[bit >> 3] >> (7 - (bit % 8))) & 1);
-
-    bit++;
-  }
-
-  context.putImageData(imageData, 0, 0);
-
-  return await new Promise(resolve => {
-    canvas.toBlob(resolve, "image/png");
-  });
-}
-
-async function decodeImage(file) {
-  const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement("canvas");
-
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-
-  const context = canvas.getContext("2d", {
-    willReadFrequently: true
-  });
-
-  context.drawImage(bitmap, 0, 0);
-
-  const pixels = context.getImageData(
-    0, 0, canvas.width, canvas.height
-  ).data;
-
-  const bytes = new Uint8Array(
-    Math.floor((pixels.length / 4 * 3) / 8)
-  );
-
-  let bit = 0;
-
-  for (let i = 0; i < pixels.length; i++) {
-    if (i % 4 === 3) continue;
-    if (bit >= bytes.length * 8) break;
-
-    bytes[bit >> 3] =
-      (bytes[bit >> 3] << 1) |
-      (pixels[i] & 1);
-
-    bit++;
-  }
-
-  const payload = findPayload(bytes);
-
-  if (!payload) {
-    throw new Error("No compatible STEG-X message found.");
-  }
-
-  return decoder.decode(payload);
-}
-
-/* WAV AUDIO STEGANOGRAPHY */
-
-function getWavData(bytes) {
-  if (
-    decoder.decode(bytes.slice(0, 4)) !== "RIFF" ||
-    decoder.decode(bytes.slice(8, 12)) !== "WAVE"
-  ) {
-    throw new Error("Invalid WAV file.");
-  }
-
-  const view = new DataView(
-    bytes.buffer,
-    bytes.byteOffset,
-    bytes.byteLength
-  );
-
-  let offset = 12;
-  let format = null;
-  let audioData = null;
-
-  while (offset + 8 <= bytes.length) {
-    const chunk = decoder.decode(
-      bytes.slice(offset, offset + 4)
-    );
-
-    const size = view.getUint32(offset + 4, true);
-    const start = offset + 8;
-
-    if (start + size > bytes.length) break;
-
-    if (chunk === "fmt ") {
-      format = {
-        type: view.getUint16(start, true),
-        bits: view.getUint16(start + 14, true)
-      };
-    }
-
-    if (chunk === "data") {
-      audioData = { start, size };
-      break;
-    }
-
-    offset = start + size + (size % 2);
-  }
-
-  if (
-    !format ||
-    !audioData ||
-    format.type !== 1 ||
-    format.bits !== 16
-  ) {
-    throw new Error(
-      "Only 16-bit PCM WAV files are supported."
-    );
-  }
-
-  return audioData;
-}
-
-async function encodeAudio(file, message) {
-  const bytes = await readFile(file);
-  const data = getWavData(bytes);
-  const payload = wrapPayload(encoder.encode(message));
-  const requiredBits = payload.length * 8;
-
-  if (requiredBits > data.size / 2) {
-    throw new Error("Message is too large for this WAV file.");
-  }
-
-  let bit = 0;
-
-  for (
-    let i = data.start;
-    i < data.start + data.size && bit < requiredBits;
-    i += 2
-  ) {
-    bytes[i] =
-      (bytes[i] & 254) |
-      ((payload[bit >> 3] >> (7 - (bit % 8))) & 1);
-
-    bit++;
-  }
-
-  return new Blob([bytes], { type: "audio/wav" });
-}
-
-async function decodeAudio(file) {
-  const bytes = await readFile(file);
-  const data = getWavData(bytes);
-
-  const output = new Uint8Array(
-    Math.floor(data.size / 16)
-  );
-
-  let bit = 0;
-
-  for (
-    let i = data.start;
-    i < data.start + data.size &&
-    bit < output.length * 8;
-    i += 2
-  ) {
-    output[bit >> 3] =
-      (output[bit >> 3] << 1) |
-      (bytes[i] & 1);
-
-    bit++;
-  }
-
-  const payload = findPayload(output);
-
-  if (!payload) {
-    throw new Error("No compatible STEG-X payload found.");
-  }
-
-  return decoder.decode(payload);
-}
-
-/* EXPERIMENTAL FILE PAYLOAD */
-
-async function encodeAppend(file, message) {
-  const original = await readFile(file);
-  const payload = wrapPayload(encoder.encode(message));
-
-  return new Blob(
-    [original, payload],
-    { type: file.type || "application/octet-stream" }
-  );
-}
-
-async function decodeAppend(file) {
-  const bytes = await readFile(file);
-  const payload = findPayload(bytes);
-
-  if (!payload) {
-    throw new Error("No STEG-X payload found.");
-  }
-
-  return decoder.decode(payload);
-}
-
-/* TEXT STEGANOGRAPHY */
-
-function encodeText(message, coverText) {
-  const hidden = Array.from(
-    encoder.encode(message)
-  ).map(byte =>
-    Array.from({ length: 8 }, (_, i) =>
-      (byte >> (7 - i)) & 1
-        ? "\u200C"
-        : "\u200B"
-    ).join("")
-  ).join("");
-
-  return coverText + "\u2063" + hidden + "\u2063";
-}
-
-function decodeText(text) {
-  const parts = text.split("\u2063");
-
-  if (parts.length < 3) {
-    throw new Error("No hidden Unicode message found.");
-  }
-
-  const hidden = parts[parts.length - 2];
-  const bits = Array.from(hidden).map(char => {
-    if (char === "\u200B") return 0;
-    if (char === "\u200C") return 1;
-    return null;
-  }).filter(bit => bit !== null);
-
-  if (bits.length % 8 !== 0) {
-    throw new Error("Hidden message is incomplete.");
-  }
-
-  const bytes = new Uint8Array(bits.length / 8);
-
-  for (let i = 0; i < bits.length; i++) {
-    bytes[i >> 3] =
-      (bytes[i >> 3] << 1) | bits[i];
-  }
-
-  return decoder.decode(bytes);
-}
-
-/* BASIC FORENSIC ANALYSIS */
-
-function calculateEntropy(bytes) {
-  const counts = new Array(256).fill(0);
-
-  for (const byte of bytes) counts[byte]++;
-
-  let entropy = 0;
-
-  for (const count of counts) {
-    if (!count) continue;
-
-    const probability = count / bytes.length;
-    entropy -= probability * Math.log2(probability);
-  }
-
-  return entropy;
-}
-
-async function forensicAnalysis(file) {
-  const bytes = await readFile(file);
-
-  const hashBuffer = await crypto.subtle.digest(
-    "SHA-256",
-    bytes
-  );
-
-  const hash = Array.from(
-    new Uint8Array(hashBuffer)
-  ).map(byte => byte.toString(16).padStart(2, "0")).join("");
-
-  const entropy = calculateEntropy(bytes);
-  const marker = findPayload(bytes);
-
-  const report = [
-    "STEG-X FORENSIC REPORT",
-    "----------------------",
-    `File name: ${file.name}`,
-    `File size: ${file.size} bytes`,
-    `File type: ${file.type || "Unknown"}`,
-    `Last modified: ${new Date(file.lastModified).toLocaleString()}`,
-    `SHA-256: ${hash}`,
-    `Entropy: ${entropy.toFixed(4)} bits/byte`,
-    `STEG-X marker: ${marker ? "Detected" : "Not detected"}`,
-    "",
-    "Note: This is basic triage, not proof of steganography."
-  ].join("\n");
-
-  return report;
-}
-
-/* USER INTERFACE */
-
-function updateMode(nextMode) {
-  mode = nextMode;
-
-  $("encode-btn").classList.toggle(
-    "active",
-    mode === "encode"
-  );
-
-  $("decode-btn").classList.toggle(
-    "active",
-    mode === "decode"
-  );
-
-  $("message-field").classList.toggle(
-    "hidden",
-    mode === "decode" || current === "forensics"
-  );
-
-  $("cover-field").classList.toggle(
-    "hidden",
-    current !== "text" || mode === "decode"
-  );
-
-  $("message-label").textContent =
-    current === "text" ? "Hidden message" : "Message to hide";
-
-  $("action-btn").textContent =
-    mode === "encode" ? "Embed Message" : "Extract Message";
+  link.href = state.downloadUrl;
+  link.download = filename;
+  link.textContent = "Download recovered file";
+  link.classList.remove("hidden");
 }
 
 function selectModule(name) {
   if (!modules[name]) return;
 
-  current = name;
-  selectedFile = null;
+  state.module = name;
+  state.file = null;
+  state.payload = null;
 
-  document.querySelectorAll("[data-module]").forEach(button => {
+  clearDownload();
+
+  const config = modules[name];
+
+  if ($("module-title")) $("module-title").textContent = config.title;
+  if ($("module-kicker")) $("module-kicker").textContent = config.kicker;
+  if ($("module-desc")) $("module-desc").textContent = config.desc;
+
+  const input = $("file-input");
+  if (input) {
+    input.value = "";
+    input.accept = config.accept;
+  }
+
+  if ($("file-name")) $("file-name").textContent = "No file selected";
+  if ($("file-label")) $("file-label").textContent = config.label;
+
+  const payloadInput = $("payload-input");
+  if (payloadInput) payloadInput.value = "";
+
+  if ($("message-input")) $("message-input").value = "";
+  if ($("text-input")) $("text-input").value = "";
+
+  document.querySelectorAll("[data-module]").forEach((button) => {
     button.classList.toggle(
       "active",
       button.dataset.module === name
     );
   });
 
-  $("module-title").textContent = modules[name].title;
-  $("module-kicker").textContent = modules[name].kicker;
-  $("module-desc").textContent = modules[name].desc;
+  const messageField = $("message-field");
+  const coverField = $("cover-field");
 
-  $("file-input").accept = modules[name].accept;
+  if (messageField) {
+    messageField.classList.toggle(
+      "hidden",
+      name === "forensics" || state.mode === "decode"
+    );
+  }
 
-  $("file-input").value = "";
-  $("file-name").textContent = "No file selected";
+  if (coverField) {
+    coverField.classList.toggle(
+      "hidden",
+      name !== "image" || state.mode !== "encode"
+    );
+  }
 
-  $("text-input").value = "";
-  $("cover-text").value = "";
+  if (name === "forensics") updateMode("analyze");
+  else updateMode("encode");
 
-  $("result").classList.add("hidden");
-
-  updateMode("encode");
-}
-
-async function runOperation() {
-  try {
-    if (current === "text") {
-      if (mode === "encode") {
-        const message = $("text-input").value;
-        const cover = $("cover-text").value;
-
-        if (!message.trim()) {
-          throw new Error("Enter a message first.");
-        }
-
-        const result = encodeText(message, cover);
-
-        const blob = new Blob(
-          [result],
-          { type: "text/plain;charset=utf-8" }
-        );
-
-        showResult(
-          "Message embedded",
-          "Copy or download the generated text.",
-          document.createTextNode(result),
-          blob,
-          "stegx-hidden-text.txt"
-        );
-      } else {
-        const result = decodeText($("text-input").value);
-
-        showResult(
-          "Message extracted",
-          result,
-          document.createTextNode(result),
-          null,
-          ""
-        );
-      }
-
-      return;
-    }
-
-    if (!selectedFile) {
-      throw new Error("Please select a file first.");
-    }
-
-    if (current === "forensics") {
-      const report = await forensicAnalysis(selectedFile);
-
-      showResult(
-        "Forensic analysis complete",
-        report,
-        document.createElement("pre"),
-        new Blob([report], { type: "text/plain" }),
-        "stegx-forensic-report.txt"
-      );
-
-      $("preview-area").firstChild.textContent = report;
-      return;
-    }
-
-    if (mode === "encode") {
-      const message = $("text-input").value;
-
-      if (!message.trim()) {
-        throw new Error("Enter a message first.");
-      }
-
-      let blob;
-      let filename;
-
-      if (current === "image") {
-        blob = await encodeImage(selectedFile, message);
-        filename = "stegx-encoded.png";
-      } else if (current === "audio") {
-        blob = await encodeAudio(selectedFile, message);
-        filename = "stegx-encoded.wav";
-      } else {
-        blob = await encodeAppend(selectedFile, message);
-        filename = "stegx-encoded-" + selectedFile.name;
-      }
-
-      const preview = document.createElement("p");
-      preview.textContent = "Encoded file is ready.";
-
-      showResult(
-        "Message embedded successfully",
-        "Download your encoded file below.",
-        preview,
-        blob,
-        filename
-      );
-    } else {
-      let result;
-
-      if (current === "image") {
-        result = await decodeImage(selectedFile);
-      } else if (current === "audio") {
-        result = await decodeAudio(selectedFile);
-      } else {
-        result = await decodeAppend(selectedFile);
-      }
-
-      showResult(
-        "Message extracted successfully",
-        result,
-        document.createTextNode(result),
-        null,
-        ""
-      );
-    }
-  } catch (error) {
-    showError(error);
+  if ($("notice")) {
+    $("notice").textContent =
+      name === "image"
+        ? "JPEG and PNG support depends on the backend encoding method. Compression and resizing can damage hidden data."
+        : "Some modules use experimental or legacy encoding methods. Always test with a copy of your original file.";
   }
 }
 
-/* EVENT LISTENERS */
+function updateMode(mode) {
+  if (!["encode", "decode", "analyze"].includes(mode)) return;
 
-document.querySelectorAll("[data-module]").forEach(button => {
+  if (state.module === "forensics") mode = "analyze";
+  if (state.module !== "forensics" && mode === "analyze") return;
+
+  state.mode = mode;
+  clearDownload();
+
+  document.querySelectorAll("[data-mode]").forEach((button) => {
+    button.classList.toggle(
+      "active",
+      button.dataset.mode === mode
+    );
+  });
+
+  const messageField = $("message-field");
+  const coverField = $("cover-field");
+
+  if (messageField) {
+    messageField.classList.toggle(
+      "hidden",
+      mode !== "encode" || state.module === "forensics"
+    );
+  }
+
+  if (coverField) {
+    coverField.classList.toggle(
+      "hidden",
+      mode !== "encode" || state.module !== "image"
+    );
+  }
+
+  const action = $("action-btn");
+  if (action) {
+    action.textContent =
+      mode === "encode" ? "Hide Data" :
+      mode === "decode" ? "Extract Data" :
+      "Analyze File";
+  }
+}
+
+function getMessage() {
+  const input = $("text-input") || $("message-input");
+  return input ? input.value.trim() : "";
+}
+
+function getPayloadFile() {
+  const input = $("payload-input");
+  return input && input.files ? input.files[0] || null : null;
+}
+
+async function parseResponse(response) {
+  const contentType = response.headers.get("content-type") || "";
+
+  if (contentType.includes("application/json")) {
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Server request failed.");
+    }
+
+    return data;
+  }
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || "Server request failed.");
+  }
+
+  return await response.blob();
+}
+
+async function runEncode() {
+  if (!state.file) {
+    throw new Error("Please select a carrier file first.");
+  }
+
+  const form = new FormData();
+  form.append("file", state.file);
+  form.append("kind", state.module);
+
+  if (state.module === "image") {
+    const payload = getPayloadFile();
+
+    if (payload) {
+      form.append("payload", payload);
+    } else {
+      const message = getMessage();
+
+      if (!message) {
+        throw new Error("Enter a message or choose a payload file.");
+      }
+
+      form.append("message", message);
+    }
+  } else {
+    const message = getMessage();
+
+    if (!message) {
+      throw new Error("Enter a message before hiding data.");
+    }
+
+    form.append("message", message);
+  }
+
+  const response = await fetch("/api/hide", {
+    method: "POST",
+    body: form
+  });
+
+  const blob = await parseResponse(response);
+
+  if (!(blob instanceof Blob)) {
+    throw new Error("Unexpected server response.");
+  }
+
+  const extension = {
+    image: "png",
+    audio: "wav",
+    video: "avi",
+    document: "pdf",
+    text: "txt",
+    network: "pcap"
+  }[state.module] || "bin";
+
+  setDownload(blob, `stegx_encoded.${extension}`);
+
+  showResult(
+    "Data hidden successfully",
+    "Your encoded file is ready. Download it and keep the original carrier file."
+  );
+}
+
+async function runDecode() {
+  if (!state.file) {
+    throw new Error("Please select an encoded carrier file.");
+  }
+
+  const form = new FormData();
+  form.append("file", state.file);
+  form.append("kind", state.module);
+
+  const response = await fetch("/api/extract", {
+    method: "POST",
+    body: form
+  });
+
+  const result = await parseResponse(response);
+
+  if (result instanceof Blob) {
+    const filename =
+      state.module === "image"
+        ? "stegx_recovered.bin"
+        : "stegx_extracted.bin";
+
+    setDownload(result, filename);
+
+    showResult(
+      "Extraction completed",
+      "The recovered file is ready to download."
+    );
+
+    return;
+  }
+
+  if (result.message !== undefined) {
+    showResult("Extracted message", String(result.message));
+    return;
+  }
+
+  throw new Error("No recoverable data was returned.");
+}
+
+async function runAnalysis() {
+  if (!state.file) {
+    throw new Error("Please select a file to analyze.");
+  }
+
+  const form = new FormData();
+  form.append("file", state.file);
+
+  const response = await fetch("/api/analyze", {
+    method: "POST",
+    body: form
+  });
+
+  const data = await parseResponse(response);
+
+  const output = Object.entries(data)
+    .map(([key, value]) => `${key}: ${
+      typeof value === "object"
+        ? JSON.stringify(value)
+        : value
+    }`)
+    .join("\n");
+
+  showResult("Forensic analysis completed", output);
+}
+
+async function runOperation() {
+  const button = $("action-btn");
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Processing...";
+  }
+
+  clearDownload();
+
+  try {
+    if (state.mode === "encode") {
+      await runEncode();
+    } else if (state.mode === "decode") {
+      await runDecode();
+    } else {
+      await runAnalysis();
+    }
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent =
+        state.mode === "encode" ? "Hide Data" :
+        state.mode === "decode" ? "Extract Data" :
+        "Analyze File";
+    }
+  }
+}
+
+function clearWorkspace() {
+  state.file = null;
+  state.payload = null;
+
+  if ($("file-input")) $("file-input").value = "";
+  if ($("payload-input")) $("payload-input").value = "";
+  if ($("file-name")) $("file-name").textContent = "No file selected";
+  if ($("text-input")) $("text-input").value = "";
+  if ($("message-input")) $("message-input").value = "";
+
+  clearDownload();
+
+  if ($("result")) $("result").classList.add("hidden");
+}
+
+document.querySelectorAll("[data-module]").forEach((button) => {
   button.addEventListener("click", () => {
     selectModule(button.dataset.module);
   });
 });
 
-$("encode-btn").addEventListener("click", () => {
-  updateMode("encode");
+document.querySelectorAll("[data-mode]").forEach((button) => {
+  button.addEventListener("click", () => {
+    updateMode(button.dataset.mode);
+  });
 });
 
-$("decode-btn").addEventListener("click", () => {
-  updateMode("decode");
-});
+if ($("file-input")) {
+  $("file-input").addEventListener("change", (event) => {
+    state.file = event.target.files[0] || null;
 
-$("file-input").addEventListener("change", event => {
-  selectedFile = event.target.files[0] || null;
+    if ($("file-name")) {
+      $("file-name").textContent =
+        state.file
+          ? `${state.file.name} (${(state.file.size / 1024).toFixed(1)} KB)`
+          : "No file selected";
+    }
+  });
+}
 
-  $("file-name").textContent =
-    selectedFile ? selectedFile.name : "No file selected";
-});
+if ($("payload-input")) {
+  $("payload-input").addEventListener("change", (event) => {
+    state.payload = event.target.files[0] || null;
+  });
+}
 
-$("action-btn").addEventListener("click", runOperation);
+if ($("action-btn")) {
+  $("action-btn").addEventListener("click", runOperation);
+}
+
+if ($("run-btn")) {
+  $("run-btn").addEventListener("click", runOperation);
+}
+
+if ($("clear-btn")) {
+  $("clear-btn").addEventListener("click", clearWorkspace);
+}
 
 selectModule("image");
