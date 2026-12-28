@@ -1,6 +1,102 @@
 
 "use strict";
 
+/* =========================================
+   STEG-X PREMIUM SOUND ENGINE
+========================================= */
+
+const SoundFX = (() => {
+  let context = null;
+  let enabled = true;
+
+  function init() {
+    if (!context) {
+      const AudioContext =
+        window.AudioContext || window.webkitAudioContext;
+
+      if (AudioContext) context = new AudioContext();
+    }
+
+    if (context && context.state === "suspended") {
+      context.resume();
+    }
+  }
+
+  function tone(frequency, duration, type = "sine", volume = 0.045, delay = 0) {
+    if (!enabled) return;
+
+    init();
+    if (!context) return;
+
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const start = context.currentTime + delay;
+
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
+  }
+
+  function click() {
+    tone(850, 0.07, "sine", 0.025);
+  }
+
+  function upload() {
+    tone(420, 0.12, "triangle", 0.04);
+    tone(680, 0.16, "sine", 0.035, 0.10);
+  }
+
+  function scanning() {
+    tone(330, 0.18, "sawtooth", 0.018);
+    tone(440, 0.18, "sine", 0.025, 0.20);
+    tone(550, 0.22, "sine", 0.025, 0.40);
+  }
+
+  function success() {
+    tone(523, 0.15, "sine", 0.04);
+    tone(659, 0.15, "sine", 0.04, 0.13);
+    tone(784, 0.28, "sine", 0.045, 0.26);
+  }
+
+  function error() {
+    tone(220, 0.22, "triangle", 0.045);
+    tone(165, 0.28, "triangle", 0.04, 0.18);
+  }
+
+  function toggle() {
+    enabled = !enabled;
+    return enabled;
+  }
+
+  function isEnabled() {
+    return enabled;
+  }
+
+  return {
+    init,
+    click,
+    upload,
+    scanning,
+    success,
+    error,
+    toggle,
+    isEnabled
+  };
+})();
+
+/* =========================================
+   STEG-X APPLICATION
+========================================= */
+
 const $ = (id) => document.getElementById(id);
 
 const state = {
@@ -51,21 +147,60 @@ const modules = {
     title: "Network Lab",
     kicker: "NETWORK STEGANOGRAPHY",
     desc: "Experimental PCAP payload operations.",
-    accept: ".pcap,.pcapng,application/vnd.tcpdump.pcap",
+    accept: ".pcap,.pcapng",
     label: "PCAP carrier"
   },
   forensics: {
     title: "Forensic Lab",
     kicker: "DIGITAL FORENSICS",
-    desc: "Analyze file hashes, entropy and file signatures.",
+    desc: "Analyze hashes, entropy and file signatures.",
     accept: "*/*",
     label: "Evidence file"
   }
 };
 
-function showError(message) {
-  showResult("Operation failed", message || "Something went wrong.", true);
+/* =========================================
+   SOUND CONTROL BUTTON
+========================================= */
+
+function createSoundControl() {
+  const header = document.querySelector(".topbar");
+  if (!header || $("sound-toggle")) return;
+
+  const button = document.createElement("button");
+
+  button.id = "sound-toggle";
+  button.type = "button";
+  button.textContent = "SOUND ON";
+  button.setAttribute("aria-label", "Toggle sound effects");
+
+  button.style.cssText = `
+    background: transparent;
+    color: var(--yellow, #FFC928);
+    border: 1px solid var(--yellow, #FFC928);
+    padding: 9px 13px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    margin-left: auto;
+    transition: 0.25s ease;
+  `;
+
+  button.addEventListener("click", () => {
+    const enabled = SoundFX.toggle();
+
+    button.textContent = enabled ? "SOUND ON" : "SOUND OFF";
+    button.style.opacity = enabled ? "1" : "0.55";
+
+    if (enabled) SoundFX.click();
+  });
+
+  header.appendChild(button);
 }
+
+/* =========================================
+   RESULT DISPLAY
+========================================= */
 
 function showResult(title, description, isError = false) {
   const result = $("result");
@@ -74,9 +209,32 @@ function showResult(title, description, isError = false) {
   result.classList.remove("hidden");
   result.dataset.status = isError ? "error" : "success";
 
-  if ($("result-title")) $("result-title").textContent = title;
-  if ($("result-desc")) $("result-desc").textContent = description;
+  if ($("result-title")) {
+    $("result-title").textContent = title;
+  }
+
+  if ($("result-desc")) {
+    $("result-desc").textContent = description;
+  }
+
+  if (isError) {
+    SoundFX.error();
+  } else {
+    SoundFX.success();
+  }
 }
+
+function showError(message) {
+  showResult(
+    "Operation failed",
+    message || "Something went wrong.",
+    true
+  );
+}
+
+/* =========================================
+   DOWNLOAD MANAGEMENT
+========================================= */
 
 function clearDownload() {
   if (state.downloadUrl) {
@@ -85,6 +243,7 @@ function clearDownload() {
   }
 
   const link = $("download-link");
+
   if (link) {
     link.removeAttribute("href");
     link.classList.add("hidden");
@@ -105,6 +264,10 @@ function setDownload(blob, filename) {
   link.classList.remove("hidden");
 }
 
+/* =========================================
+   MODULE SELECTION
+========================================= */
+
 function selectModule(name) {
   if (!modules[name]) return;
 
@@ -116,24 +279,42 @@ function selectModule(name) {
 
   const config = modules[name];
 
-  if ($("module-title")) $("module-title").textContent = config.title;
-  if ($("module-kicker")) $("module-kicker").textContent = config.kicker;
-  if ($("module-desc")) $("module-desc").textContent = config.desc;
-
-  const input = $("file-input");
-  if (input) {
-    input.value = "";
-    input.accept = config.accept;
+  if ($("module-title")) {
+    $("module-title").textContent = config.title;
   }
 
-  if ($("file-name")) $("file-name").textContent = "No file selected";
-  if ($("file-label")) $("file-label").textContent = config.label;
+  if ($("module-kicker")) {
+    $("module-kicker").textContent = config.kicker;
+  }
 
-  const payloadInput = $("payload-input");
-  if (payloadInput) payloadInput.value = "";
+  if ($("module-desc")) {
+    $("module-desc").textContent = config.desc;
+  }
 
-  if ($("message-input")) $("message-input").value = "";
-  if ($("text-input")) $("text-input").value = "";
+  if ($("file-input")) {
+    $("file-input").value = "";
+    $("file-input").accept = config.accept;
+  }
+
+  if ($("file-name")) {
+    $("file-name").textContent = "No file selected";
+  }
+
+  if ($("file-label")) {
+    $("file-label").textContent = config.label;
+  }
+
+  if ($("payload-input")) {
+    $("payload-input").value = "";
+  }
+
+  if ($("text-input")) {
+    $("text-input").value = "";
+  }
+
+  if ($("message-input")) {
+    $("message-input").value = "";
+  }
 
   document.querySelectorAll("[data-module]").forEach((button) => {
     button.classList.toggle(
@@ -142,25 +323,15 @@ function selectModule(name) {
     );
   });
 
-  const messageField = $("message-field");
-  const coverField = $("cover-field");
-
-  if (messageField) {
-    messageField.classList.toggle(
-      "hidden",
-      name === "forensics" || state.mode === "decode"
-    );
+  if ($("result")) {
+    $("result").classList.add("hidden");
   }
 
-  if (coverField) {
-    coverField.classList.toggle(
-      "hidden",
-      name !== "image" || state.mode !== "encode"
-    );
+  if (name === "forensics") {
+    updateMode("analyze");
+  } else {
+    updateMode("encode");
   }
-
-  if (name === "forensics") updateMode("analyze");
-  else updateMode("encode");
 
   if ($("notice")) {
     $("notice").textContent =
@@ -168,13 +339,22 @@ function selectModule(name) {
         ? "JPEG and PNG support depends on the backend encoding method. Compression and resizing can damage hidden data."
         : "Some modules use experimental or legacy encoding methods. Always test with a copy of your original file.";
   }
+
+  SoundFX.click();
 }
+
+/* =========================================
+   MODE CONTROL
+========================================= */
 
 function updateMode(mode) {
   if (!["encode", "decode", "analyze"].includes(mode)) return;
 
-  if (state.module === "forensics") mode = "analyze";
-  if (state.module !== "forensics" && mode === "analyze") return;
+  if (state.module === "forensics") {
+    mode = "analyze";
+  } else if (mode === "analyze") {
+    return;
+  }
 
   state.mode = mode;
   clearDownload();
@@ -188,6 +368,7 @@ function updateMode(mode) {
 
   const messageField = $("message-field");
   const coverField = $("cover-field");
+  const payloadField = $("payload-field");
 
   if (messageField) {
     messageField.classList.toggle(
@@ -199,11 +380,19 @@ function updateMode(mode) {
   if (coverField) {
     coverField.classList.toggle(
       "hidden",
+      mode === "analyze"
+    );
+  }
+
+  if (payloadField) {
+    payloadField.classList.toggle(
+      "hidden",
       mode !== "encode" || state.module !== "image"
     );
   }
 
   const action = $("action-btn");
+
   if (action) {
     action.textContent =
       mode === "encode" ? "Hide Data" :
@@ -212,6 +401,10 @@ function updateMode(mode) {
   }
 }
 
+/* =========================================
+   INPUT HELPERS
+========================================= */
+
 function getMessage() {
   const input = $("text-input") || $("message-input");
   return input ? input.value.trim() : "";
@@ -219,8 +412,15 @@ function getMessage() {
 
 function getPayloadFile() {
   const input = $("payload-input");
-  return input && input.files ? input.files[0] || null : null;
+
+  return input && input.files
+    ? input.files[0] || null
+    : null;
 }
+
+/* =========================================
+   API RESPONSE HANDLING
+========================================= */
 
 async function parseResponse(response) {
   const contentType = response.headers.get("content-type") || "";
@@ -236,12 +436,16 @@ async function parseResponse(response) {
   }
 
   if (!response.ok) {
-    const text = await response.text();
-    throw new Error(text || "Server request failed.");
+    const message = await response.text();
+    throw new Error(message || "Server request failed.");
   }
 
   return await response.blob();
 }
+
+/* =========================================
+   HIDE DATA
+========================================= */
 
 async function runEncode() {
   if (!state.file) {
@@ -249,6 +453,7 @@ async function runEncode() {
   }
 
   const form = new FormData();
+
   form.append("file", state.file);
   form.append("kind", state.module);
 
@@ -304,12 +509,17 @@ async function runEncode() {
   );
 }
 
+/* =========================================
+   EXTRACT DATA
+========================================= */
+
 async function runDecode() {
   if (!state.file) {
     throw new Error("Please select an encoded carrier file.");
   }
 
   const form = new FormData();
+
   form.append("file", state.file);
   form.append("kind", state.module);
 
@@ -321,12 +531,7 @@ async function runDecode() {
   const result = await parseResponse(response);
 
   if (result instanceof Blob) {
-    const filename =
-      state.module === "image"
-        ? "stegx_recovered.bin"
-        : "stegx_extracted.bin";
-
-    setDownload(result, filename);
+    setDownload(result, "stegx_recovered.bin");
 
     showResult(
       "Extraction completed",
@@ -337,12 +542,20 @@ async function runDecode() {
   }
 
   if (result.message !== undefined) {
-    showResult("Extracted message", String(result.message));
+    showResult(
+      "Extracted message",
+      String(result.message)
+    );
+
     return;
   }
 
   throw new Error("No recoverable data was returned.");
 }
+
+/* =========================================
+   FORENSIC ANALYSIS
+========================================= */
 
 async function runAnalysis() {
   if (!state.file) {
@@ -360,25 +573,42 @@ async function runAnalysis() {
   const data = await parseResponse(response);
 
   const output = Object.entries(data)
-    .map(([key, value]) => `${key}: ${
-      typeof value === "object"
-        ? JSON.stringify(value)
-        : value
-    }`)
+    .map(([key, value]) => {
+      const formatted =
+        typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value);
+
+      return `${key}: ${formatted}`;
+    })
     .join("\n");
 
-  showResult("Forensic analysis completed", output);
+  showResult(
+    "Forensic analysis completed",
+    output
+  );
 }
+
+/* =========================================
+   MAIN PROCESSING ENGINE
+========================================= */
 
 async function runOperation() {
   const button = $("action-btn");
 
   if (button) {
     button.disabled = true;
-    button.textContent = "Processing...";
+    button.classList.add("is-processing");
+    button.textContent = "SCANNING...";
   }
 
   clearDownload();
+
+  if ($("result")) {
+    $("result").classList.add("hidden");
+  }
+
+  SoundFX.scanning();
 
   try {
     if (state.mode === "encode") {
@@ -393,6 +623,8 @@ async function runOperation() {
   } finally {
     if (button) {
       button.disabled = false;
+      button.classList.remove("is-processing");
+
       button.textContent =
         state.mode === "encode" ? "Hide Data" :
         state.mode === "decode" ? "Extract Data" :
@@ -401,20 +633,46 @@ async function runOperation() {
   }
 }
 
+/* =========================================
+   CLEAR WORKSPACE
+========================================= */
+
 function clearWorkspace() {
   state.file = null;
   state.payload = null;
 
-  if ($("file-input")) $("file-input").value = "";
-  if ($("payload-input")) $("payload-input").value = "";
-  if ($("file-name")) $("file-name").textContent = "No file selected";
-  if ($("text-input")) $("text-input").value = "";
-  if ($("message-input")) $("message-input").value = "";
+  if ($("file-input")) {
+    $("file-input").value = "";
+  }
+
+  if ($("payload-input")) {
+    $("payload-input").value = "";
+  }
+
+  if ($("file-name")) {
+    $("file-name").textContent = "No file selected";
+  }
+
+  if ($("text-input")) {
+    $("text-input").value = "";
+  }
+
+  if ($("message-input")) {
+    $("message-input").value = "";
+  }
 
   clearDownload();
 
-  if ($("result")) $("result").classList.add("hidden");
+  if ($("result")) {
+    $("result").classList.add("hidden");
+  }
+
+  SoundFX.click();
 }
+
+/* =========================================
+   EVENT LISTENERS
+========================================= */
 
 document.querySelectorAll("[data-module]").forEach((button) => {
   button.addEventListener("click", () => {
@@ -425,6 +683,7 @@ document.querySelectorAll("[data-module]").forEach((button) => {
 document.querySelectorAll("[data-mode]").forEach((button) => {
   button.addEventListener("click", () => {
     updateMode(button.dataset.mode);
+    SoundFX.click();
   });
 });
 
@@ -438,12 +697,20 @@ if ($("file-input")) {
           ? `${state.file.name} (${(state.file.size / 1024).toFixed(1)} KB)`
           : "No file selected";
     }
+
+    if (state.file) {
+      SoundFX.upload();
+    }
   });
 }
 
 if ($("payload-input")) {
   $("payload-input").addEventListener("change", (event) => {
     state.payload = event.target.files[0] || null;
+
+    if (state.payload) {
+      SoundFX.upload();
+    }
   });
 }
 
@@ -459,4 +726,9 @@ if ($("clear-btn")) {
   $("clear-btn").addEventListener("click", clearWorkspace);
 }
 
+/* =========================================
+   START APPLICATION
+========================================= */
+
+createSoundControl();
 selectModule("image");
