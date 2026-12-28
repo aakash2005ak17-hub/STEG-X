@@ -1,159 +1,148 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>STEG-X | Steganography Lab</title>
-<style>
-:root{--bg:#17181c;--c:#222328;--l:#3a3b42;--t:#f3f3f1;--m:#9a9ba3;--y:#fc3;--g:#5ad39a}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--t);min-height:100vh;overflow-x:hidden}
-body:before{content:"";position:fixed;inset:-20%;z-index:-1;background:radial-gradient(40% 35% at 20% 20%,#ffcc3324,transparent 70%),radial-gradient(35% 30% at 85% 70%,#5ad39a1a,transparent 70%);animation:dr 14s ease-in-out infinite alternate}
-@keyframes dr{to{transform:translate3d(6%,4%,0) scale(1.1)}}@keyframes up{from{opacity:0;transform:translateY(20px)}}@keyframes pop{from{opacity:0;transform:scale(.5)}}
-@keyframes sh{to{background-position:200% center}}@keyframes pl{50%{opacity:.35;transform:scale(1.5)}}@keyframes sw{to{transform:translateX(300%)}}@keyframes ld{0%{left:-40%}100%{left:100%}}
-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--l);background:#17181cd9;backdrop-filter:blur(8px);position:sticky;top:0;z-index:5;animation:up .6s both}
-.br{display:flex;gap:12px;align-items:center}.mk{width:42px;height:42px;border-radius:13px;background:var(--y);color:#222;display:grid;place-items:center;font-weight:800;transition:.4s}.br:hover .mk{transform:rotate(-10deg) scale(1.1)}
-.br b{letter-spacing:.2em;font-size:18px;display:block}.br small{font-size:9px;letter-spacing:.28em;color:var(--m)}
-.st{font:11px ui-monospace,monospace;color:var(--g)}.st i{display:inline-block;width:7px;height:7px;border-radius:9px;background:var(--g);margin-right:6px;animation:pl 1.6s infinite}
-main{max-width:720px;margin:auto;padding:18px 14px 40px}.hero>*{animation:up .7s both}
-.ey{font:11px ui-monospace,monospace;letter-spacing:.22em;color:var(--y)}h1{font-size:clamp(32px,9vw,52px);margin:8px 0;line-height:1.05;animation-delay:.1s!important}
-h1 em{background:linear-gradient(90deg,var(--y),#fff,var(--y));background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 3.5s linear infinite}
-.hero p{color:var(--m);line-height:1.6;animation-delay:.2s!important}
-.ch{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.ch span{font:11px ui-monospace,monospace;padding:6px 11px;border:1px solid var(--l);border-radius:99px;color:var(--m);animation:pop .5s both;transition:.25s;cursor:pointer}
-.ch span:hover,.ch span.on{background:var(--y);color:#222;border-color:var(--y);transform:translateY(-3px)}
-.tabs{display:flex;gap:5px;padding:5px;background:var(--c);border:1px solid var(--l);border-radius:14px;margin:18px 0 14px;animation:up .7s .3s both}
-.tabs button{flex:1;padding:11px 4px;border:0;border-radius:10px;background:0;color:var(--m);font:600 14px inherit;font-family:inherit;cursor:pointer;transition:.3s}.tabs button.on{background:var(--y);color:#222;box-shadow:0 6px 18px #ffcc3347}
-.card{background:var(--c);border:1px solid var(--l);border-radius:22px;padding:20px;animation:up .5s both}
-.card small{font:11px ui-monospace,monospace;letter-spacing:.2em;color:var(--m)}h2{margin:4px 0 14px;font-size:24px}
-label{display:grid;gap:7px;font-weight:600;margin-bottom:15px}
-select,input[type=file],input[type=password],textarea{width:100%;padding:13px 14px;border-radius:13px;border:1px solid var(--l);background:#1a1b1f;color:var(--t);font:16px inherit;font-family:inherit;transition:.25s}
-select:focus,textarea:focus,input[type=password]:focus{outline:0;border-color:var(--y);box-shadow:0 0 0 4px #ffcc3326}input[type=file]{border-style:dashed}input[type=file]:hover{border-color:var(--y)}
-input[type=file]::file-selector-button{margin-right:12px;padding:9px 14px;border:0;border-radius:9px;background:var(--y);font-weight:700;cursor:pointer}
-textarea{min-height:100px;resize:vertical}
-#go{position:relative;overflow:hidden;width:100%;padding:15px;border:1px solid var(--l);border-radius:13px;background:#1a1b1f;color:var(--t);font:700 17px inherit;font-family:inherit;cursor:pointer;transition:.2s}
-#go:before{content:"";position:absolute;top:0;left:-60%;width:30%;height:100%;background:linear-gradient(100deg,transparent,#ffcc3340,transparent);transform:translateX(-100%)}
-#go:hover{transform:translateY(-3px);border-color:var(--y)}#go:hover:before{animation:sw 1s}#go:active{transform:scale(.97)}
-.res{display:none;margin-top:16px;padding:14px;border:1px solid var(--l);border-radius:14px;background:#1a1b1f;line-height:1.6;word-break:break-word;animation:up .4s both}
-.res.err{border-color:#ff6b6b;color:#ffb3b3}.res pre{white-space:pre-wrap;font:13px ui-monospace,monospace;margin:0;color:var(--y)}
-.tick{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--g);color:#111;margin-right:8px;animation:pop .5s both}
-.msg{margin:10px 0;padding:12px;border-radius:10px;background:#111216;color:var(--y);font:15px ui-monospace,monospace;white-space:pre-wrap}
-.res img{max-width:100%;border-radius:12px;margin:10px 0;animation:pop .5s both}.res audio{width:100%;margin:10px 0}
-.btn{display:inline-block;margin:6px 8px 0 0;padding:10px 15px;border-radius:10px;border:1px solid var(--y);background:0;color:var(--y);font:600 14px inherit;font-family:inherit;text-decoration:none;cursor:pointer;transition:.2s}.btn:hover{background:var(--y);color:#222;transform:translateY(-2px)}
-.bar{position:relative;height:4px;border-radius:4px;background:#333;overflow:hidden;margin-top:8px}.bar:after{content:"";position:absolute;top:0;height:100%;width:40%;background:var(--y);animation:ld 1s linear infinite}
-.note{margin-top:20px;padding:16px 18px;border:1px solid var(--l);border-left:4px solid var(--y);border-radius:14px;background:var(--c);color:var(--m);line-height:1.6;font-size:14px}.note b{color:var(--y)}
-footer{text-align:center;padding:18px;color:var(--m);font:11px ui-monospace,monospace;border-top:1px solid var(--l)}
-#ok{position:fixed;inset:0;display:none;place-items:center;z-index:50;pointer-events:none}#ok.on{display:grid}
-#ok .ring{width:130px;height:130px;border-radius:50%;background:var(--g);display:grid;place-items:center;animation:pop .5s both,gl 1.4s ease-out}
-#ok svg{width:70px;height:70px}#ok path{stroke:#111;stroke-width:6;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;animation:d2 .5s .3s forwards}
-@keyframes d2{to{stroke-dashoffset:0}}@keyframes gl{0%{box-shadow:0 0 0 0 #5ad39aaa}100%{box-shadow:0 0 0 70px #5ad39a00}}
-.cf{position:fixed;top:50%;left:50%;width:8px;height:12px;border-radius:2px;animation:cf 1.2s ease-out forwards}@keyframes cf{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
-@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}.res.err{animation:shake .4s}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
-</style></head><body>
-<header><div class="br"><span class="mk">SX</span><div><b>STEG-X</b><small>STEGANOGRAPHY LAB</small></div></div><span class="st"><i></i>LOCAL · PRIVATE</span></header>
-<main>
-<section class="hero"><div class="ey">MULTI-MEDIA SECURITY TOOLKIT</div><h1>Hide in plain <em>sight.</em></h1>
-<p>Files stay in your browser. Nothing is uploaded to any server.</p>
-<div class="ch" id="chips"></div></section>
-<nav class="tabs"><button class="on" data-m="hide">Hide data</button><button data-m="extract">Extract</button><button data-m="analyze">Analyze</button></nav>
-<section class="card" id="card"><small id="sm">ENCODING WORKSPACE</small><h2 id="hd">Embed a secret message</h2>
-<label id="kl">Media type<select id="kind">
-<option value="image">Image · PNG</option><option value="audio">Audio · WAV / MP3 / M4A</option><option value="video">Video · MP4 / MOV / AVI</option>
-<option value="document">Document · PDF</option><option value="text">Text · invisible Unicode (.txt)</option><option value="network">Network · PCAP</option></select></label>
-<label>Carrier file<input type="file" id="file"></label>
-<label id="ml">Secret message<textarea id="msg" placeholder="Type the message to embed..."></textarea><small id="cnt" style="color:var(--m)"></small></label>
-<label id="pl">Password (optional · AES-256 lock)<input type="password" id="pw" autocomplete="off" placeholder="Leave empty for no lock"></label>
-<button id="go">Encode &amp; download ↗</button>
-<button class="btn" id="clr" type="button" style="margin-top:12px">✕ Clear</button>
-<div class="res" id="out"></div></section>
-<div class="note"><b>Tips:</b> Share the output as a <b>Document / File</b> (not photo/video) in WhatsApp or Telegram, otherwise compression destroys the message. Use only files you own.</div>
-</main><footer>STEG-X · Educational research prototype · v3.2 · <span id="js" style="color:#ff8a8a">⚠ script load aagala</span></footer>
-<div id="ok"><div class="ring"><svg viewBox="0 0 60 60"><path d="M14 31l11 11 21-23"/></svg></div></div>
-<script>
-const $=s=>document.querySelector(s),enc=new TextEncoder(),dec=new TextDecoder();
-let mode='hide';
-const K={image:['stego.png','image/png','image/png'],audio:['stego.wav','audio/wav','.wav,audio/wav'],video:['stego.avi','video/x-msvideo','.avi'],document:['stego.pdf','application/pdf','.pdf'],text:['stego.txt','text/plain','.txt,text/plain'],network:['stego.pcap','application/vnd.tcpdump.pcap','.pcap,.cap']};
-const L1=b=>{let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return s};
-const S=(b,o,n)=>String.fromCharCode(...b.subarray(o,o+n)),esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-const b64=m=>btoa(String.fromCharCode(...enc.encode(m)));
-function say(h,e){const o=$('#out');o.className='res'+(e?' err':'');o.innerHTML=h;o.style.display='block';o.style.animation='none';o.offsetHeight;o.style.animation=''}
-/* ---- bit slots ---- */
-const pay=m=>{const t=enc.encode(m),o=new Uint8Array(6+t.length);o[0]=83;o[1]=88;new DataView(o.buffer).setUint32(2,t.length);o.set(t,6);return o};
-const slots=(seg,step)=>({seg,step,total:seg.reduce((a,s)=>a+Math.floor(s.l/step),0)});
-const cur=sl=>{let i=0,j=0;return()=>{while(i<sl.seg.length&&j>=Math.floor(sl.seg[i].l/sl.step)){i++;j=0}if(i>=sl.seg.length)throw Error('Data corrupt aagirukku.');return sl.seg[i].s+j++*sl.step}};
-function put(b,sl,p){if(p.length*8>sl.total)throw Error('Message romba perusu. Max '+Math.max(0,(sl.total>>3)-6)+' bytes.');const n=cur(sl);for(const v of p)for(let k=7;k>=0;k--){const x=n();b[x]=b[x]&254|v>>k&1}}
-function get(b,sl){const n=cur(sl),rb=()=>{let v=0;for(let k=0;k<8;k++)v=v<<1|b[n()]&1;return v};if(rb()!=83||rb()!=88)throw Error('Indha file-la hidden message illa.');const len=rb()*16777216+(rb()<<16)+(rb()<<8)+rb();if(len*8>sl.total-48)throw Error('Data corrupt aagirukku.');const o=new Uint8Array(len);for(let i=0;i<len;i++)o[i]=rb();return dec.decode(o)}
-/* ---- image ---- */
-const loadImg=f=>new Promise((r,j)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);r(i)};i.onerror=()=>j(Error('Image load aagala. PNG use pannu.'));i.src=u});
-async function px(f){const im=await loadImg(f),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height),rgb=new Uint8Array(c.width*c.height*3);for(let i=0,k=0;i<d.data.length;i+=4){rgb[k++]=d.data[i];rgb[k++]=d.data[i+1];rgb[k++]=d.data[i+2]}return{c,x,d,rgb,sl:slots([{s:0,l:rgb.length}],1)}}
-/* ---- wav / avi ---- */
-function wav(b){if(S(b,0,4)!='RIFF'||S(b,8,4)!='WAVE')throw Error('Idhu valid WAV illa.');const dv=new DataView(b.buffer,b.byteOffset,b.length);let o=12,f,d;while(o+8<=b.length){const id=S(b,o,4),z=dv.getUint32(o+4,true);if(id=='fmt ')f={t:dv.getUint16(o+8,true),bits:dv.getUint16(o+22,true)};else if(id=='data'){d={s:o+8,l:Math.min(z,b.length-o-8)};break}o+=8+z+(z&1)}if(!f||!d)throw Error('WAV header sariya illa.');if(f.t!=1&&f.t!=65534)throw Error('PCM WAV mattum. MP3/compressed work aagaadhu.');return slots([d],Math.max(1,f.bits>>3))}
-function avi(b){if(S(b,0,4)!='RIFF'||S(b,8,4)!='AVI ')throw Error('Idhu AVI illa. MP4/MOV work aagaadhu. Uncompressed AVI venum.');const dv=new DataView(b.buffer,b.byteOffset,b.length),fr=[];let vid=false,comp=null;const w=(s,e)=>{let o=s;while(o+8<=e){const id=S(b,o,4),z=dv.getUint32(o+4,true),d=o+8,l=Math.min(z,b.length-d);if(id=='LIST'||id=='RIFF')w(o+12,Math.min(d+l,e));else if(id=='strh')vid=S(b,d,4)=='vids';else if(id=='strf'&&vid&&comp===null)comp=dv.getUint32(d+16,true);else if(/^\d\ddb$/.test(id)&&l>0)fr.push({s:d,l});o=d+z+(z&1)}};w(12,b.length);if(comp!==0)throw Error('Indha AVI compressed. Uncompressed (RGB) AVI venum.');if(!fr.length)throw Error('AVI-la raw frames illa.');return slots(fr,1)}
-/* ---- pdf / pcap trailer ---- */
-function trailer(b){const m=[...L1(b.subarray(Math.max(0,b.length-2e6))).matchAll(/STEGX:([A-Za-z0-9+\/=]+)/g)];if(!m.length)throw Error('Hidden message kedaikkala.');return dec.decode(Uint8Array.from(atob(m[m.length-1][1]),c=>c.charCodeAt(0)))}
-function pcapLE(b){const h=[...b.subarray(0,4)].join();if(h=='212,195,178,161'||h=='77,60,178,161')return true;if(h=='161,178,195,212'||h=='161,178,60,77')return false;throw Error('Idhu PCAP file illa.')}
-function pcapAdd(b,m){const le=pcapLE(b);if(new DataView(b.buffer,b.byteOffset,b.length).getUint32(20,le)!=1)throw Error('Ethernet PCAP venum.');
-const pl=enc.encode('STEGX:'+b64(m)),ul=8+pl.length,il=20+ul,tot=14+il,p=new Uint8Array(16+tot),v=new DataView(p.buffer);
-v.setUint32(0,Math.floor(Date.now()/1e3),le);v.setUint32(8,tot,le);v.setUint32(12,tot,le);
-p.set([2,0,0,0,0,2,2,0,0,0,0,1,8,0],16);p.set([0x45,0,il>>8,il&255,0,0,0,0,64,17,0,0,10,0,0,1,10,0,0,2],30);
-let s=0;for(let i=0;i<20;i+=2)s+=p[30+i]<<8|p[31+i];while(s>>16)s=(s&65535)+(s>>16);s=~s&65535;p[40]=s>>8;p[41]=s&255;
-v.setUint16(50,40000);v.setUint16(52,40001);v.setUint16(54,ul);p.set(pl,58);const o=new Uint8Array(b.length+p.length);o.set(b);o.set(p,b.length);return o}
-/* ---- append mode for MP4/MOV/M4A/MP3 etc ---- */
-const PCAP0=Uint8Array.from([212,195,178,161,2,0,4,0,0,0,0,0,0,0,0,0,255,255,0,0,1,0,0,0]);
-const isW=b=>S(b,0,4)=='RIFF'&&S(b,8,4)=='WAVE',isA=b=>S(b,0,4)=='RIFF'&&S(b,8,4)=='AVI ';
-function tail(b,m){const t=enc.encode('STEGX:'+b64(m));if(S(b,4,4)=='ftyp'){const o=new Uint8Array(8+t.length);new DataView(o.buffer).setUint32(0,o.length);o.set(enc.encode('free'),4);o.set(t,8);return new Blob([b,o])}return new Blob([b,enc.encode('\n'),t,enc.encode('\n')])}
-/* ---- text (zero-width) ---- */
-function txtEnc(t,m){if(!t)throw Error('Text file empty irukku.');let z='\u2063';for(const v of enc.encode(m))for(let k=7;k>=0;k--)z+=v>>k&1?'\u200c':'\u200b';return t.slice(0,1)+z+'\u2063'+t.slice(1)}
-function txtDec(t){const m=t.match(/\u2063([\u200b\u200c]+)\u2063/);if(!m)throw Error('Indha text-la hidden message illa.');const bits=[...m[1]],by=new Uint8Array(bits.length>>3);bits.forEach((c,i)=>{if(i>>3<by.length)by[i>>3]=by[i>>3]<<1|(c=='\u200c')});return dec.decode(by)}
-/* ---- password lock (AES-GCM) ---- */
-async function dkey(pw,salt){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-async function lock(m,pw){const s=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await dkey(pw,s),enc.encode(m))),o=new Uint8Array(28+c.length);o.set(s);o.set(iv,16);o.set(c,28);return'ENC1:'+btoa(String.fromCharCode(...o))}
-async function unlock(t,pw){if(!t.startsWith('ENC1:'))return t;if(!pw)throw Error('Idhu password-protected message. Password type pannu.');const o=Uint8Array.from(atob(t.slice(5)),c=>c.charCodeAt(0));try{return dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:o.slice(16,28)},await dkey(pw,o.slice(0,16)),o.slice(28)))}catch{throw Error('Password thappu.')}}
-async function cap(){const f=$('#file').files[0],k=kind.value,c=$('#cnt'),n=enc.encode($('#msg').value).length;if(mode!='hide'){c.textContent='';return}let t=0;try{if(f&&k=='image')t=(await px(f)).sl.total;else if(f&&(k=='audio'||k=='video')){const b=new Uint8Array(await f.arrayBuffer());t=(k=='audio'?wav(b):avi(b)).total}}catch{}c.textContent=n+' bytes'+(t?' / max '+((t>>3)-6)+' bytes':'')}
-/* ---- dispatch ---- */
-async function hide(k,f,m){
- if(k=='image'){const p=await px(f);put(p.rgb,p.sl,pay(m));for(let i=0,j=0;i<p.d.data.length;i+=4){p.d.data[i]=p.rgb[j++];p.d.data[i+1]=p.rgb[j++];p.d.data[i+2]=p.rgb[j++]}p.x.putImageData(p.d,0,0);return new Promise(r=>p.c.toBlob(r,'image/png'))}
- const b=f?new Uint8Array(await f.arrayBuffer()):(k=='network'?PCAP0.slice():enc.encode('Hello! Have a nice day.'));
- if(k=='audio'){if(isW(b)){put(b,wav(b),pay(m));return new Blob([b])}return tail(b,m)}
- if(k=='video'){if(isA(b)){put(b,avi(b),pay(m));return new Blob([b])}return tail(b,m)}
- if(k=='document'){if(S(b,0,4)!='%PDF')throw Error('Idhu PDF illa.');return new Blob([b,enc.encode('\n%STEGX:'+b64(m)+'\n')])}
- if(k=='network')return new Blob([pcapAdd(b,m)]);
- return new Blob([txtEnc(dec.decode(b),m)])}
-async function extract(k,f){
- if(k=='image'){const p=await px(f);return get(p.rgb,p.sl)}
- const b=new Uint8Array(await f.arrayBuffer());
- if(k=='audio')return isW(b)?get(b,wav(b)):trailer(b);if(k=='video')return isA(b)?get(b,avi(b)):trailer(b);
- if(k=='document'||k=='network')return trailer(b);return txtDec(dec.decode(b))}
-async function sniff(f){const b=new Uint8Array(await f.slice(0,16).arrayBuffer()),h=S(b,0,4);return h=='\x89PNG'?'.png':h=='RIFF'&&S(b,8,4)=='WAVE'?'.wav':h=='RIFF'&&S(b,8,4)=='AVI '?'.avi':h=='%PDF'?'.pdf':S(b,4,4)=='ftyp'?'.mp4':(b[0]==212&&b[1]==195)||(b[0]==161&&b[1]==178)||(b[0]==77&&b[1]==60)?'.pcap':'.txt'}
-async function analyze(f){const n=await sniff(f);let r=`Name: ${f.name}\nSize: ${f.size} bytes\n`;const t=async fn=>{try{await fn();return'FOUND'}catch{return'not found'}};
- if(n.endsWith('.png')){const p=await px(f);let o=0;for(const v of p.rgb)o+=v&1;r+=`Resolution: ${p.c.width}x${p.c.height}\nLSB ones ratio: ${(o/p.rgb.length).toFixed(4)} (0.5000-ku close na suspicious)\nCapacity: ${(p.rgb.length>>3)-6} bytes\nSTEG-X marker: ${await t(()=>get(p.rgb,p.sl))}`}
- else{const b=new Uint8Array(await f.arrayBuffer());
-  if(n.endsWith('.wav')){const s=wav(b);r+=`PCM WAV · capacity ${(s.total>>3)-6} bytes\nSTEG-X marker: ${await t(()=>get(b,s))}`}
-  else if(n.endsWith('.avi')){const s=avi(b);r+=`Uncompressed AVI · capacity ${(s.total>>3)-6} bytes\nSTEG-X marker: ${await t(()=>get(b,s))}`}
-  else if(n.endsWith('.pdf')||/\.(pcap|cap)$/.test(n))r+=`STEG-X marker: ${await t(()=>trailer(b))}`;
-  else if(n=='.mp4')r+=`MP4/MOV/M4A container\nSTEG-X marker: ${await t(()=>trailer(b))}`;
-  else if(n.endsWith('.txt')){const z=(dec.decode(b).match(/[\u200b\u200c\u2063]/g)||[]).length;r+=`Invisible chars: ${z}\nSTEG-X marker: ${await t(()=>txtDec(dec.decode(b)))}\nAppended marker: ${await t(()=>trailer(b))}`}
-  else r+='Ippo PNG, WAV, AVI, PDF, PCAP, TXT mattum analyze pannalaam.'}
- return r}
-function celebrate(){const o=$('#ok');o.className='';o.offsetHeight;o.querySelectorAll('.cf').forEach(x=>x.remove());o.className='on';const c=['#fc3','#5ad39a','#fff','#ff7a90','#6ab7ff'];for(let i=0;i<28;i++){const d=document.createElement('i'),a=Math.random()*6.28,r=120+Math.random()*140;d.className='cf';d.style.cssText=`background:${c[i%5]};--x:${Math.cos(a)*r}px;--y:${Math.sin(a)*r}px;--r:${Math.random()*720}deg`;o.append(d)}setTimeout(()=>o.className='',1600);if(navigator.vibrate)navigator.vibrate(60)}
-/* ---- UI ---- */
-const kind=$('#kind');
-function sync(){const hide_=mode=='hide',an=mode=='analyze';$('#ml').style.display=hide_?'':'none';$('#pl').style.display=an?'none':'';$('#pl').firstChild.textContent=hide_?'Password (optional · AES-256 lock)':'Password (message lock irundha)';$('#clr').style.display='';cap();$('#kl').style.display=an?'none':'';
- $('#file').accept='';$('#go').innerHTML=hide_?'Encode &amp; download ↗':an?'Analyze file ↗':'Extract message ↗';
- $('#sm').textContent=hide_?'ENCODING WORKSPACE':an?'FORENSIC TRIAGE':'RECOVERY WORKSPACE';$('#hd').textContent=hide_?'Embed a secret message':an?'Inspect a suspicious file':'Extract concealed data';
- $('#out').style.display='none';document.querySelectorAll('#chips span').forEach(s=>s.classList.toggle('on',s.dataset.k==kind.value));
- const c=$('#card');c.style.animation='none';c.offsetHeight;c.style.animation=''}
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x==b));sync()});
-Object.entries({image:'IMAGE',audio:'AUDIO',video:'VIDEO',document:'PDF',text:'TEXT',network:'PCAP'}).forEach(([k,v],i)=>{const s=document.createElement('span');s.textContent=v;s.dataset.k=k;s.style.animationDelay=.3+i*.08+'s';s.onclick=()=>{kind.value=k;if(mode=='analyze')$('.tabs button').click();sync()};$('#chips').append(s)});
-kind.onchange=()=>{$('#file').value='';sync()};$('#file').onchange=cap;$('#msg').oninput=cap;
-$('#clr').onclick=()=>{$('#file').value='';$('#msg').value='';$('#pw').value='';$('#out').style.display='none';cap()};
-$('#go').onclick=async()=>{const f=$('#file').files[0],k=kind.value;if(!f&&!(mode=='hide'&&(k=='network'||k=='text')))return say('Error: Carrier file select pannu.',1);
- try{say('Processing...<div class="bar"></div>');await new Promise(r=>setTimeout(r,60));
-  if(mode=='hide'){let m=$('#msg').value;if(!m)return say('Error: Secret message type pannu.',1);const pw=$('#pw').value;if(pw)m=await lock(m,pw);
-   const ext=f?(f.name.match(/\.[a-z0-9]+$/i)||[''])[0].toLowerCase():'',keep=(k=='audio'||k=='video')&&ext&&!(k=='audio'&&ext=='.wav')&&!(k=='video'&&ext=='.avi'),name=keep?'stego'+ext:K[k][0],mt=keep&&f.type?f.type:K[k][1],blob=new Blob([await hide(k,f,m)],{type:mt}),u=URL.createObjectURL(blob);
-   let ver;try{ver=await extract(k,new File([blob],name,{type:K[k][1]}));ver=ver===m?'<span class="tick">✓</span>Verified: encode correct, message extract aagudhu.'+(pw?' 🔒 Password lock ON.':''):'⚠ Verify mismatch.'}catch(e){ver='⚠ Verify fail: '+esc(e.message)}
-   let pv=k=='image'?`<img src="${u}">`:k=='audio'?`<audio controls src="${u}"></audio>`:k=='video'&&!/\.avi$/.test(name)?`<video controls playsinline src="${u}" style="max-width:100%;border-radius:12px;margin:10px 0"></video>`:'';
-   say(`${ver}${pv}<br><a class="btn" href="${u}" download="${name}">⬇ Download ${name}</a>${['document','text','network'].includes(k)||k=='image'?`<a class="btn" href="${u}" target="_blank">👁 View</a>`:''}${/\.avi$/.test(name)?'<br><small>AVI browser-la play aagaadhu. VLC / MX Player-la paaru.</small>':''}`);
-   if(ver.includes('✓'))celebrate();const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove()}
-  else if(mode=='extract'){const m=await unlock(await extract(k,f),$('#pw').value);say(`<span class="tick">✓</span>Hidden message (${enc.encode(m).length} bytes):<div class="msg">${esc(m)}</div><button class="btn" id="cp">Copy</button><a class="btn" download="message.txt" href="data:text/plain;charset=utf-8,${encodeURIComponent(m)}">⬇ Save .txt</a>`);celebrate();$('#cp').onclick=e=>{navigator.clipboard.writeText(m);e.target.textContent='Copied ✓'}}
-  else{say(`<pre>${esc(await analyze(f))}</pre>`);celebrate()}}
- catch(e){say('Error: '+esc(e.message),1)}};
-window.onerror=(m)=>say('Error: '+esc(String(m)),1);window.onunhandledrejection=e=>say('Error: '+esc(String(e.reason&&e.reason.message||e.reason)),1);
-sync();$('#js').textContent='✓ ready';$('#js').style.color='var(--g)';
-</script></body></html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1C1D20">
+  <meta name="description" content="STEG-X — Steganography and Digital Forensics Laboratory">
+  <title>STEG-X | Steganography Laboratory</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <header class="topbar">
+    <a href="./" class="brand">STEG<span>X</span></a>
+    <div class="status">DIGITAL FORENSICS LAB</div>
+  </header>
+
+  <main class="shell">
+
+    <section class="hero">
+      <p class="eyebrow">HIDE · EXTRACT · ANALYZE</p>
+      <h1>STEG-X<span>.</span></h1>
+      <p class="hero-desc">
+        A practical steganography and digital forensic analysis workspace.
+      </p>
+    </section>
+
+    <section class="workspace">
+
+      <aside class="sidebar">
+        <p class="side-label">LAB MODULES</p>
+
+        <button class="module-btn active" data-module="image">Image Lab</button>
+        <button class="module-btn" data-module="audio">Audio Lab</button>
+        <button class="module-btn" data-module="video">Video Lab</button>
+        <button class="module-btn" data-module="document">Document Lab</button>
+        <button class="module-btn" data-module="text">Text Lab</button>
+        <button class="module-btn" data-module="network">Network Lab</button>
+        <button class="module-btn" data-module="forensics">Forensic Lab</button>
+
+        <div class="side-divider"></div>
+        <p class="sidebar-note">HANDLE EVIDENCE RESPONSIBLY</p>
+      </aside>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <p id="module-kicker" class="eyebrow">IMAGE STEGANOGRAPHY</p>
+            <h2 id="module-title">Image Lab</h2>
+            <p id="module-desc">
+              Hide or recover files inside PNG and JPEG images.
+            </p>
+          </div>
+          <span class="local-pill">STEG-X LAB</span>
+        </div>
+
+        <div class="mode-switch">
+          <button class="mode-btn active" data-mode="encode">Hide Data</button>
+          <button class="mode-btn" data-mode="decode">Extract Data</button>
+        </div>
+
+        <div class="field" id="cover-field">
+          <label id="file-label" for="file-input">Carrier image</label>
+          <label class="upload-area" for="file-input">
+            <span class="upload-icon">＋</span>
+            <strong>Select carrier file</strong>
+            <span id="file-name">No file selected</span>
+          </label>
+          <input id="file-input" type="file" hidden>
+        </div>
+
+        <div class="field" id="payload-field">
+          <label for="payload-input">Payload file (optional)</label>
+          <input
+            id="payload-input"
+            type="file"
+            accept="*/*"
+          >
+          <p class="field-hint">
+            Select a file to hide, or enter a text message below.
+          </p>
+        </div>
+
+        <div class="field" id="message-field">
+          <label for="text-input">Secret message</label>
+          <textarea
+            id="text-input"
+            rows="5"
+            placeholder="Enter your secret message..."
+          ></textarea>
+        </div>
+
+        <div class="field">
+          <p id="notice" class="notice">
+            JPEG and PNG support depends on the backend encoding method.
+            Compression and resizing can damage hidden data.
+          </p>
+        </div>
+
+        <button id="action-btn" class="primary-btn" type="button">
+          Hide Data
+        </button>
+
+        <button id="clear-btn" class="secondary-btn" type="button">
+          Clear Workspace
+        </button>
+
+        <section id="result" class="result hidden">
+          <h3 id="result-title">Result</h3>
+          <p id="result-desc"></p>
+          <a id="download-link" class="download-link hidden">
+            Download recovered file
+          </a>
+        </section>
+      </section>
+    </section>
+
+    <section class="bottom-grid">
+      <article class="info-card">
+        <span class="card-number">01</span>
+        <h3>Steganography</h3>
+        <p>Hide information inside supported digital carrier files.</p>
+      </article>
+
+      <article class="info-card">
+        <span class="card-number">02</span>
+        <h3>Data Extraction</h3>
+        <p>Attempt to recover information from encoded carrier files.</p>
+      </article>
+
+      <article class="info-card">
+        <span class="card-number">03</span>
+        <h3>Forensic Analysis</h3>
+        <p>Inspect file hashes, entropy and file signatures.</p>
+      </article>
+    </section>
+
+    <footer>
+      <span>STEG-X</span>
+      <span>STEGANOGRAPHY & DIGITAL FORENSICS</span>
+    </footer>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
