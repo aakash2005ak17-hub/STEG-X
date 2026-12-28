@@ -103,3 +103,179 @@ footer {
     align-self: flex-start;
   }
 }
+
+/* =====================================
+   STEG-X PREMIUM ANIMATION SYSTEM
+===================================== */
+
+:root {
+  --sx-yellow: #FFC928;
+  --sx-glow: rgba(255, 201, 40, 0.22);
+}
+
+/* Page entrance */
+.shell {
+  animation: sxFadeUp 0.8s ease both;
+}
+
+@keyframes sxFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Logo and heading */
+.hero h1 {
+  animation: sxTitleReveal 1s ease both;
+}
+
+.hero h1 span {
+  animation: sxGlow 2s ease-in-out infinite alternate;
+}
+
+@keyframes sxTitleReveal {
+  from {
+    opacity: 0;
+    letter-spacing: 8px;
+  }
+  to {
+    opacity: 1;
+    letter-spacing: -2px;
+  }
+}
+
+@keyframes sxGlow {
+  from {
+    text-shadow: 0 0 4px var(--sx-yellow);
+  }
+  to {
+    text-shadow: 0 0 18px var(--sx-yellow);
+  }
+}
+
+/* Module interactions */
+.module-btn,
+.mode-btn,
+.primary-btn,
+.secondary-btn {
+  transition: all 0.25s ease;
+}
+
+.module-btn:hover,
+.mode-btn:hover {
+  transform: translateX(4px);
+  box-shadow: 0 0 14px var(--sx-glow);
+}
+
+.primary-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 22px var(--sx-glow);
+}
+
+.primary-btn:active,
+.secondary-btn:active {
+  transform: scale(0.97);
+}
+
+/* Panel entrance */
+.panel {
+  animation: sxPanelIn 0.6s ease both;
+}
+
+@keyframes sxPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Upload scanning effect */
+.upload-area {
+  position: relative;
+  overflow: hidden;
+  transition: 0.3s ease;
+}
+
+.upload-area:hover {
+  border-color: var(--sx-yellow);
+  box-shadow: 0 0 18px var(--sx-glow);
+}
+
+.upload-area::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 45%;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 201, 40, 0.15),
+    transparent
+  );
+}
+
+.upload-area:hover::after {
+  animation: sxScan 1.2s ease;
+}
+
+@keyframes sxScan {
+  to {
+    left: 150%;
+  }
+}
+
+/* Active processing */
+.primary-btn.is-processing {
+  pointer-events: none;
+  opacity: 0.8;
+  animation: sxPulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes sxPulse {
+  from {
+    box-shadow: 0 0 4px var(--sx-glow);
+  }
+  to {
+    box-shadow: 0 0 22px var(--sx-glow);
+  }
+}
+
+/* Result animation */
+.result:not(.hidden) {
+  animation: sxResultIn 0.45s ease both;
+}
+
+@keyframes sxResultIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
