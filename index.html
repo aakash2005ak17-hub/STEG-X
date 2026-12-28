@@ -5,144 +5,173 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#1C1D20">
-  <meta name="description" content="STEG-X — Steganography and Digital Forensics Laboratory">
-  <title>STEG-X | Steganography Laboratory</title>
-  <link rel="stylesheet" href="style.css">
+
+  <title>STEG-X | Digital Forensic Laboratory</title>
+
+  <meta name="description" content="STEG-X — Advanced Steganography and Digital Forensics Laboratory.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 
 <body>
+
+<div class="shell">
+
   <header class="topbar">
-    <a href="./" class="brand">STEG<span>X</span></a>
-    <div class="status">DIGITAL FORENSICS LAB</div>
+    <a href="/" class="brand">STEG<span>-X</span></a>
+
+    <div class="status">SYSTEM ONLINE</div>
   </header>
 
-  <main class="shell">
+  <section class="hero">
+    <div class="eyebrow">DIGITAL FORENSICS / STEGANOGRAPHY</div>
 
-    <section class="hero">
-      <p class="eyebrow">HIDE · EXTRACT · ANALYZE</p>
-      <h1>STEG-X<span>.</span></h1>
-      <p class="hero-desc">
-        A practical steganography and digital forensic analysis workspace.
-      </p>
-    </section>
+    <h1>See Beyond<br><span>The Visible.</span></h1>
 
-    <section class="workspace">
+    <p>
+      Explore hidden information. Analyze digital evidence.
+      Discover what ordinary files cannot reveal.
+    </p>
+  </section>
 
-      <aside class="sidebar">
-        <p class="side-label">LAB MODULES</p>
+  <main class="workspace">
 
-        <button class="module-btn active" data-module="image">Image Lab</button>
-        <button class="module-btn" data-module="audio">Audio Lab</button>
-        <button class="module-btn" data-module="video">Video Lab</button>
-        <button class="module-btn" data-module="document">Document Lab</button>
-        <button class="module-btn" data-module="text">Text Lab</button>
-        <button class="module-btn" data-module="network">Network Lab</button>
-        <button class="module-btn" data-module="forensics">Forensic Lab</button>
+    <aside class="sidebar">
 
-        <div class="side-divider"></div>
-        <p class="sidebar-note">HANDLE EVIDENCE RESPONSIBLY</p>
-      </aside>
+      <span class="side-label">LABORATORY MODULES</span>
 
-      <section class="panel">
-        <div class="panel-head">
-          <div>
-            <p id="module-kicker" class="eyebrow">IMAGE STEGANOGRAPHY</p>
-            <h2 id="module-title">Image Lab</h2>
-            <p id="module-desc">
-              Hide or recover files inside PNG and JPEG images.
-            </p>
-          </div>
-          <span class="local-pill">STEG-X LAB</span>
-        </div>
+      <button class="active" data-module="image" type="button">01 &nbsp; Image Lab</button>
+      <button data-module="audio" type="button">02 &nbsp; Audio Lab</button>
+      <button data-module="video" type="button">03 &nbsp; Video Lab</button>
+      <button data-module="document" type="button">04 &nbsp; Document Lab</button>
+      <button data-module="text" type="button">05 &nbsp; Text Lab</button>
+      <button data-module="network" type="button">06 &nbsp; Network Lab</button>
+      <button data-module="forensics" type="button">07 &nbsp; Forensic Analysis</button>
 
-        <div class="mode-switch">
-          <button class="mode-btn active" data-mode="encode">Hide Data</button>
-          <button class="mode-btn" data-mode="decode">Extract Data</button>
-        </div>
+      <div class="side-divider"></div>
 
-        <div class="field" id="cover-field">
-          <label id="file-label" for="file-input">Carrier image</label>
-          <label class="upload-area" for="file-input">
-            <span class="upload-icon">＋</span>
-            <strong>Select carrier file</strong>
-            <span id="file-name">No file selected</span>
-          </label>
-          <input id="file-input" type="file" hidden>
-        </div>
+      <div class="sidebar-note">
+        <span class="side-label">SYSTEM STATUS</span>
+        <p>STEG-X forensic engine ready for analysis.</p>
+      </div>
 
-        <div class="field" id="payload-field">
-          <label for="payload-input">Payload file (optional)</label>
-          <input
-            id="payload-input"
-            type="file"
-            accept="*/*"
-          >
-          <p class="field-hint">
-            Select a file to hide, or enter a text message below.
+    </aside>
+
+    <section class="panel">
+
+      <div class="panel-head">
+        <div>
+          <div class="kicker" id="module-kicker">IMAGE STEGANOGRAPHY</div>
+          <h2 id="module-title">PNG Image Lab</h2>
+          <p id="module-desc">
+            Hide and extract information from digital images.
           </p>
         </div>
 
-        <div class="field" id="message-field">
-          <label for="text-input">Secret message</label>
-          <textarea
-            id="text-input"
-            rows="5"
-            placeholder="Enter your secret message..."
-          ></textarea>
-        </div>
+        <div class="local-pill">SECURE WORKSPACE</div>
+      </div>
 
-        <div class="field">
-          <p id="notice" class="notice">
-            JPEG and PNG support depends on the backend encoding method.
-            Compression and resizing can damage hidden data.
-          </p>
-        </div>
+      <div class="mode-selector">
+        <button class="active" data-mode="encode" type="button">ENCODE</button>
+        <button data-mode="decode" type="button">DECODE</button>
+      </div>
+
+      <div class="upload-area">
+
+        <label for="file-input" id="file-label">
+          SELECT CARRIER FILE
+        </label>
+
+        <input type="file" id="file-input">
+
+        <span id="file-name">No file selected</span>
+
+      </div>
+
+      <div id="payload-field">
+        <label for="payload-input">SECRET FILE (OPTIONAL)</label>
+        <input type="file" id="payload-input">
+      </div>
+
+      <div id="message-field">
+        <label for="text-input">SECRET MESSAGE</label>
+        <textarea
+          id="text-input"
+          placeholder="Enter the message you want to hide..."
+        ></textarea>
+      </div>
+
+      <div id="cover-field">
+        <p>Choose a carrier file and configure your operation.</p>
+      </div>
+
+      <div class="action-row">
 
         <button id="action-btn" class="primary-btn" type="button">
-          Hide Data
+          START ENCODING
         </button>
 
-        <button id="clear-btn" class="secondary-btn" type="button">
-          Clear Workspace
+        <button id="clear-btn" type="button">
+          CLEAR
         </button>
 
-        <section id="result" class="result hidden">
-          <h3 id="result-title">Result</h3>
-          <p id="result-desc"></p>
-          <a id="download-link" class="download-link hidden">
-            Download recovered file
-          </a>
-        </section>
-      </section>
+      </div>
+
+      <div id="result" class="hidden">
+
+        <h3 id="result-title">Operation Complete</h3>
+
+        <p id="result-desc"></p>
+
+        <a id="download-link" class="hidden" href="#">
+          DOWNLOAD RESULT
+        </a>
+
+      </div>
+
+      <div class="notice" id="notice">
+        Always retain your original evidence files. Perform analysis
+        on copies to preserve evidence integrity.
+      </div>
+
     </section>
-
-    <section class="bottom-grid">
-      <article class="info-card">
-        <span class="card-number">01</span>
-        <h3>Steganography</h3>
-        <p>Hide information inside supported digital carrier files.</p>
-      </article>
-
-      <article class="info-card">
-        <span class="card-number">02</span>
-        <h3>Data Extraction</h3>
-        <p>Attempt to recover information from encoded carrier files.</p>
-      </article>
-
-      <article class="info-card">
-        <span class="card-number">03</span>
-        <h3>Forensic Analysis</h3>
-        <p>Inspect file hashes, entropy and file signatures.</p>
-      </article>
-    </section>
-
-    <footer>
-      <span>STEG-X</span>
-      <span>STEGANOGRAPHY & DIGITAL FORENSICS</span>
-    </footer>
 
   </main>
 
-  <script src="app.js"></script>
+  <section class="bottom-grid">
+
+    <article class="info-card">
+      <div class="card-number">01 / HIDE</div>
+      <h3>Steganography</h3>
+      <p>Embed secret information inside supported carrier files.</p>
+    </article>
+
+    <article class="info-card">
+      <div class="card-number">02 / EXTRACT</div>
+      <h3>Data Recovery</h3>
+      <p>Recover hidden information from compatible encoded files.</p>
+    </article>
+
+    <article class="info-card">
+      <div class="card-number">03 / ANALYZE</div>
+      <h3>Digital Forensics</h3>
+      <p>Inspect file properties, integrity and suspicious indicators.</p>
+    </article>
+
+  </section>
+
+  <footer>
+    <span>STEG-X DIGITAL FORENSIC LAB</span>
+    <span>BUILT FOR DIGITAL DISCOVERY</span>
+  </footer>
+
+</div>
+
+<script src="app.js?v=3" defer></script>
+
 </body>
 </html>
