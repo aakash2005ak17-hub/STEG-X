@@ -1,45 +1,14 @@
 
 import io
-from pathlib import Path
+import hashlib
 
-from flask import (
-    Blueprint,
-    jsonify,
-    request,
-    send_file,
-    send_from_directory
-)
+from flask import Blueprint, request, send_file, jsonify
 from werkzeug.utils import secure_filename
 
-from . import core
+import core
 
 bp = Blueprint("main", __name__)
 
-BASE_DIR = Path(__file__).resolve().parent
-
-
-# =====================================
-# FRONTEND FILES
-# =====================================
-
-@bp.get("/")
-def home():
-    return send_from_directory(BASE_DIR, "index.html")
-
-
-@bp.get("/app.js")
-def frontend_js():
-    return send_from_directory(BASE_DIR, "app.js")
-
-
-@bp.get("/style.css")
-def frontend_css():
-    return send_from_directory(BASE_DIR, "style.css")
-
-
-# =====================================
-# HEALTH CHECK
-# =====================================
 
 @bp.get("/api/health")
 def health():
@@ -47,171 +16,133 @@ def health():
         "status": "online",
         "application": "STEG-X",
         "version": "1.0"
-    })
+    }), 200
 
-
-# =====================================
-# HIDE DATA
-# =====================================
 
 @bp.post("/api/hide")
 def hide():
-    carrier = request.files.get("file")
-
-    if not carrier:
-        return jsonify(error="Choose a carrier file."), 400
-
-    kind = request.form.get("kind", "image").lower()
-
     try:
-        carrier_data = carrier.read()
+        uploaded = request.files.get("file")
+        if not uploaded:
+            return jsonify({"error": "No file uploaded"}), 400
 
-        if not carrier_data:
-            raise ValueError("The carrier file is empty.")
-
-        if kind == "image":
-            payload_file = request.files.get("payload")
-            message = request.form.get("message", "")
-
-            if payload_file:
-                payload_data = payload_file.read()
-
-                if not payload_data:
-                    raise ValueError("The payload file is empty.")
-
-                result = core.image_encode(
-                    carrier_data,
-                    payload_data
-                )
-
-            elif message:
-                result = core.image_encode(
-                    carrier_data,
-                    message
-                )
-
-            else:
-                raise ValueError(
-                    "Enter a message or select a payload file."
-                )
-
-            return send_file(
-                io.BytesIO(result),
-                mimetype="application/octet-stream",
-                as_attachment=True,
-                download_name="stegx_encoded.png"
-            )
-
+        kind = request.form.get("kind", "image").lower()
+        payload = request.form.get("payload", "")
         message = request.form.get("message", "")
 
-        if not message:
-            raise ValueError("Enter a message.")
+        data = uploaded.read()
+        if not data:
+            return jsonify({"error": "Uploaded file is empty"}), 400
 
-        functions = {
-            "audio": core.wav_encode,
-            "video": core.video_encode,
-            "text": core.text_encode,
-            "document": core.pdf_encode,
-            "network": core.pcap_encode
-        }
+        filename = secure_filename(uploaded.filename or "stegx_file")
+        source = io.BytesIO(data)
 
-        if kind not in functions:
-            raise ValueError("Unsupported module.")
+        if kind == "image":
+            result = core.image_encode(source, payload or message)
+            output_name = "stegx_encoded.png"
 
-        result = functions[kind](carrier_data, message)
+        elif kind == "audio":
+            result = core.wav_encode(source, payload or message)
+            output_name = "stegx_encoded.wav"
 
-        extensions = {
-            "audio": "wav",
-            "video": "avi",
-            "text": "txt",
-            "document": "pdf",
-            "network": "pcap"
-        }
+        elif kind == "video":
+            result = core.video_encode(source, payload or message)
+            output_name = "stegx_encoded.mkv"
 
-        extension = extensions[kind]
+        elif kind == "document":
+            result = core.pdf_encode(source, payload or message)
+            output_name = "stegx_encoded.pdf"
+
+        elif kind == "text":
+            text = data.decode("utf-8")
+            result = core.text_encode(text, payload or message)
+            output_name = "stegx_encoded.txt"
+
+        elif kind == "network":
+            result = core.pcap_encode(source, payload or message)
+            output_name = "stegx_encoded.pcap"
+
+        else:
+            return jsonify({"error": "Unsupported file type"}), 400
 
         return send_file(
             io.BytesIO(result),
-            mimetype="application/octet-stream",
             as_attachment=True,
-            download_name=f"stegx_encoded.{extension}"
+            download_name=output_name,
+            mimetype="application/octet-stream"
         )
 
     except Exception as error:
-        return jsonify(error=str(error)), 400
+        return jsonify({"error": str(error)}), 400
 
-
-# =====================================
-# EXTRACT DATA
-# =====================================
 
 @bp.post("/api/extract")
 def extract():
-    uploaded = request.files.get("file")
-
-    if not uploaded:
-        return jsonify(error="Choose an encoded carrier file."), 400
-
-    kind = request.form.get("kind", "image").lower()
-
     try:
-        raw = uploaded.read()
+        uploaded = request.files.get("file")
+        if not uploaded:
+            return jsonify({"error": "No file uploaded"}), 400
 
-        if not raw:
-            raise ValueError("The uploaded file is empty.")
+        kind = request.form.get("kind", "image").lower()
+        data = uploaded.read()
 
-        functions = {
-            "image": core.image_decode,
-            "audio": core.wav_decode,
-            "video": core.video_decode,
-            "text": core.text_decode,
-            "document": core.pdf_decode,
-            "network": core.pcap_decode
-        }
+        if kind == "image":
+            result = core.image_decode(io.BytesIO(data))
 
-        if kind not in functions:
-            raise ValueError("Unsupported module.")
+        elif kind == "audio":
+            result = core.wav_decode(io.BytesIO(data))
 
-        recovered = functions[kind](raw)
+        elif kind == "video":
+            result = core.video_decode(io.BytesIO(data))
 
-        if isinstance(recovered, bytes):
-            return send_file(
-                io.BytesIO(recovered),
-                mimetype="application/octet-stream",
-                as_attachment=True,
-                download_name="stegx_recovered.bin"
-            )
+        elif kind == "document":
+            result = core.pdf_decode(io.BytesIO(data))
 
-        return jsonify(message=str(recovered))
+        elif kind == "text":
+            result = core.text_decode(data.decode("utf-8"))
+
+        elif kind == "network":
+            result = core.pcap_decode(io.BytesIO(data))
+
+        else:
+            return jsonify({"error": "Unsupported file type"}), 400
+
+        if isinstance(result, bytes):
+            result = result.decode("utf-8", errors="replace")
+
+        return jsonify({
+            "success": True,
+            "extracted_message": str(result)
+        }), 200
 
     except Exception as error:
-        return jsonify(error=str(error)), 400
+        return jsonify({"error": str(error)}), 400
 
-
-# =====================================
-# FORENSIC ANALYSIS
-# =====================================
 
 @bp.post("/api/analyze")
 def analyze():
-    uploaded = request.files.get("file")
-
-    if not uploaded:
-        return jsonify(error="Choose a file to analyze."), 400
-
     try:
-        raw = uploaded.read()
+        uploaded = request.files.get("file")
+        if not uploaded:
+            return jsonify({"error": "No file uploaded"}), 400
 
-        if not raw:
-            raise ValueError("The uploaded file is empty.")
+        data = uploaded.read()
+        if not data:
+            return jsonify({"error": "Uploaded file is empty"}), 400
 
-        filename = secure_filename(
-            uploaded.filename or "evidence.bin"
-        )
+        result = core.analyze(io.BytesIO(data))
 
-        result = core.analyze(raw, filename)
+        if not isinstance(result, dict):
+            result = {"analysis": str(result)}
 
-        return jsonify(result)
+        result["sha256"] = hashlib.sha256(data).hexdigest()
+        result["filename"] = secure_filename(uploaded.filename or "uploaded_file")
+        result["file_size"] = len(data)
+
+        return jsonify({
+            "success": True,
+            "report": result
+        }), 200
 
     except Exception as error:
-        return jsonify(error=str(error)), 400
+        return jsonify({"error": str(error)}), 400
