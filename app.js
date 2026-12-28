@@ -1,6 +1,6 @@
 
 "use strict";
-const API_BASE = "YOUR_RENDER_BACKEND_URL";
+const API_BASE = "https://steg-x.onrender.com";
 /* =========================================
    STEG-X PREMIUM SOUND ENGINE
 ========================================= */
